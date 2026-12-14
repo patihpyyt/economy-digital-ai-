@@ -1,0 +1,2 @@
+"""Economy Digital backend application."""
+
