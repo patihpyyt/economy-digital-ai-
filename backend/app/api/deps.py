@@ -2,12 +2,9 @@ from collections.abc import Callable
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
-from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.security import UserRole
-from app.db.database import get_db
+from app.db.supabase import SupabaseAPIError, supabase_request
 from app.models.user import User
 
 
@@ -16,7 +13,6 @@ bearer_scheme = HTTPBearer()
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
 ) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -25,21 +21,53 @@ def get_current_user(
     )
 
     try:
-        payload = jwt.decode(
-            credentials.credentials,
-            settings.jwt_secret,
-            algorithms=[settings.jwt_algorithm],
+        auth_user = supabase_request(
+            "GET",
+            "auth/v1/user",
+            access_token=credentials.credentials,
         )
-        subject = payload.get("sub")
-        if subject is None:
-            raise credentials_exception
-    except JWTError as exc:
-        raise credentials_exception from exc
+    except SupabaseAPIError as exc:
+        if exc.status_code in {401, 403}:
+            raise credentials_exception from exc
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gagal memvalidasi user ke Supabase",
+        ) from exc
 
-    user = db.get(User, int(subject))
-    if user is None:
+    user_id = auth_user.get("id") if isinstance(auth_user, dict) else None
+    if user_id is None:
         raise credentials_exception
-    return user
+
+    try:
+        profiles = supabase_request(
+            "GET",
+            "rest/v1/profiles",
+            access_token=credentials.credentials,
+            params={
+                "select": "id,name,email,role",
+                "id": f"eq.{user_id}",
+                "limit": "1",
+            },
+        )
+    except SupabaseAPIError as exc:
+        if exc.status_code in {401, 403}:
+            raise credentials_exception from exc
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gagal mengambil profil user dari Supabase",
+        ) from exc
+
+    if not isinstance(profiles, list) or not profiles:
+        raise credentials_exception
+
+    profile = profiles[0]
+    return User(
+        id=profile["id"],
+        name=profile["name"],
+        email=profile["email"],
+        role=profile["role"],
+        access_token=credentials.credentials,
+    )
 
 
 def require_roles(*allowed_roles: UserRole) -> Callable:

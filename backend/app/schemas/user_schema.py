@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel, EmailStr, Field
 
 from app.core.security import UserRole
@@ -16,12 +18,10 @@ class UserLogin(BaseModel):
 
 
 class UserResponse(BaseModel):
-    id: int
+    id: UUID
     name: str
     email: str
     role: UserRole
-
-    model_config = {"from_attributes": True}
 
 
 class TokenResponse(BaseModel):

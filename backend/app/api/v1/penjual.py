@@ -1,10 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
 from app.core.security import UserRole
-from app.db.database import get_db
-from app.models.product import Product
+from app.db.supabase import supabase_request
 from app.models.user import User
 from app.schemas.product_schema import (
     ProductCreate,
@@ -18,13 +16,17 @@ router = APIRouter(prefix="/penjual", tags=["penjual"])
 
 @router.get("/products", response_model=list[ProductResponse])
 def list_seller_products(
-    db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.PENJUAL)),
 ):
-    return (
-        db.query(Product)
-        .filter(Product.seller_id == current_user.id)
-        .all()
+    return supabase_request(
+        "GET",
+        "rest/v1/products",
+        access_token=current_user.access_token,
+        params={
+            "select": "id,seller_id,name,description,price,stock",
+            "seller_id": f"eq.{current_user.id}",
+            "order": "created_at.desc",
+        },
     )
 
 
@@ -35,30 +37,45 @@ def list_seller_products(
 )
 def create_product(
     payload: ProductCreate,
-    db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.PENJUAL)),
 ):
-    product = Product(seller_id=current_user.id, **payload.model_dump())
-    db.add(product)
-    db.commit()
-    db.refresh(product)
-    return product
+    products = supabase_request(
+        "POST",
+        "rest/v1/products",
+        access_token=current_user.access_token,
+        payload={
+            **payload.model_dump(),
+            "seller_id": str(current_user.id),
+        },
+        prefer="return=representation",
+    )
+    if not isinstance(products, list) or not products:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase tidak mengembalikan produk yang dibuat",
+        )
+    return products[0]
 
 
 @router.patch("/products/{product_id}", response_model=ProductResponse)
 def update_product(
     product_id: int,
     payload: ProductUpdate,
-    db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.PENJUAL)),
 ):
-    product = db.get(Product, product_id)
-    if product is None or product.seller_id != current_user.id:
+    products = supabase_request(
+        "PATCH",
+        "rest/v1/products",
+        access_token=current_user.access_token,
+        params={
+            "id": f"eq.{product_id}",
+            "seller_id": f"eq.{current_user.id}",
+        },
+        payload=payload.model_dump(exclude_unset=True),
+        prefer="return=representation",
+    )
+    if not isinstance(products, list) or not products:
         raise HTTPException(status_code=404, detail="Produk tidak ditemukan")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
-        setattr(product, field, value)
-    db.commit()
-    db.refresh(product)
-    return product
+    return products[0]
 

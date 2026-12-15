@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
+import 'presentation/auth/login_screen.dart';
+import 'presentation/auth/onboarding_screen.dart';
+import 'presentation/auth/register_screen.dart';
+
 void main() {
-  runApp(const MyApp());
+  runApp(const EconomyDigitalApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class EconomyDigitalApp extends StatelessWidget {
+  const EconomyDigitalApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+<<<<<<< HEAD
       title: 'Echonomy Digital Ai',
       theme: ThemeData(
         // This is the theme of your application.
@@ -110,13 +114,23 @@ class _MyHomePageState extends State<MyHomePage> {
               style: Theme.of(context).textTheme.headlineMedium,
             ),
           ],
+=======
+      title: 'Economy Digital',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF456BE8),
+>>>>>>> 0e73791 (auth, baru setup)
         ),
+        scaffoldBackgroundColor: const Color(0xFFF0F3F8),
+        fontFamily: 'Akatab',
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
+      home: const OnboardingScreen(),
+      routes: {
+        '/login': (_) => const LoginScreen(),
+        '/register': (_) => const RegisterScreen(),
+      },
     );
   }
 }

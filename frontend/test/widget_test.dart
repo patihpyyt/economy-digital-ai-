@@ -11,20 +11,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aplikasi_economy_digital_ai/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('uses Akatab as the application font', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const EconomyDigitalApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.theme!.textTheme.bodyMedium!.fontFamily, 'Akatab');
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('opens onboarding before registration or login', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const EconomyDigitalApp());
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text("Let's Get Started"), findsOneWidget);
+    expect(find.text('Sign Up'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.byIcon(Icons.g_mobiledata_rounded), findsOneWidget);
+  });
+
+  testWidgets('onboarding sign-in opens the login form', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const EconomyDigitalApp());
+
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Forgot password?'), findsOneWidget);
+    expect(find.text("Don't have an account? "), findsOneWidget);
+    expect(find.byIcon(Icons.g_mobiledata_rounded), findsOneWidget);
   });
 }

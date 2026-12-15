@@ -10,10 +10,8 @@ class Settings(BaseSettings):
 
     app_name: str = "Economy Digital API"
     debug: bool = False
-    database_url: str = "sqlite:///./economy_digital.db"
-    jwt_secret: str = "change-this-secret-in-production"
-    jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
 
 
 settings = Settings()
