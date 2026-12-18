@@ -2,6 +2,11 @@
 
 Frontend aplikasi Economy Digital AI berbasis Flutter.
 
+## Font aplikasi
+
+Aplikasi menggunakan font Akatab untuk seluruh teks. Berkas font dan lisensi
+SIL Open Font License tersedia di `assets/fonts/`.
+
 ## Struktur folder `lib`
 
 ```text

@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 
@@ -17,10 +19,8 @@ class ProductUpdate(BaseModel):
 
 class ProductResponse(BaseModel):
     id: int
-    seller_id: int
+    seller_id: UUID
     name: str
     description: str | None
     price: int
     stock: int
-
-    model_config = {"from_attributes": True}
