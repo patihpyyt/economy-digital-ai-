@@ -4,13 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'presentation/auth/login_screen.dart';
 import 'presentation/auth/onboarding_screen.dart';
 import 'presentation/auth/register_screen.dart';
+import 'presentation/pembeli/screens/dashboard_pembeli_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
     url: 'https://dzbphbhgbaguajgiuzpi.supabase.co',
-    anonKey: 'sb_publishable_9a99pPU5W0veu1J480UFJg_3lbIEG9u',
+    publishableKey: 'sb_publishable_9a99pPU5W0veu1J480UFJg_3lbIEG9u',
   );
 
   runApp(const EconomyDigitalApp());
@@ -36,6 +37,7 @@ class EconomyDigitalApp extends StatelessWidget {
       routes: {
         '/login': (_) => const LoginScreen(),
         '/register': (_) => const RegisterScreen(),
+        '/dashboard-pembeli': (_) => const DashboardPembeliScreen(),
       },
     );
   }
