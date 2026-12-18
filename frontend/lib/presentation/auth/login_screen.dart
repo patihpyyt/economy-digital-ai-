@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -19,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -27,13 +29,43 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Login belum terhubung ke backend.')),
+
+    setState(() => _loading = true);
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
       );
+
+      if (!mounted) return;
+
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Login berhasil!')),
+        );
+
+      // TODO: pindah ke halaman utama setelah login berhasil, contoh:
+      // Navigator.of(context).pushReplacement(
+      //   MaterialPageRoute(builder: (_) => const HomeScreen()),
+      // );
+    } on AuthException catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Terjadi kesalahan, coba lagi.')),
+        );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -172,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             SizedBox(
                               height: isTablet ? 56 : 50,
                               child: ElevatedButton(
-                                onPressed: _submit,
+                                onPressed: _loading ? null : _submit,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: _blue,
                                   foregroundColor: _white,
@@ -185,7 +217,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                child: const Text('Sign In'),
+                                child: _loading
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: _white,
+                                        ),
+                                      )
+                                    : const Text('Sign In'),
                               ),
                             ),
                             const SizedBox(height: 18),

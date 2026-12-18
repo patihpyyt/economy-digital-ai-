@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -29,13 +31,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Register belum terhubung ke backend.')),
+
+    setState(() => _loading = true);
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final res = await Supabase.instance.client.auth.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        data: {
+          'username': _usernameController.text.trim(),
+          'full_name': _usernameController.text.trim(),
+        },
       );
+
+      if (!mounted) return;
+
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              res.session == null
+                  ? 'Akun dibuat. Cek email untuk konfirmasi.'
+                  : 'Register berhasil!',
+            ),
+          ),
+        );
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+    } on AuthException catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Terjadi kesalahan, coba lagi.')),
+        );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -169,7 +210,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             SizedBox(
                               height: isTablet ? 56 : 50,
                               child: ElevatedButton(
-                                onPressed: _submit,
+                                onPressed: _loading ? null : _submit,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: _blue,
                                   foregroundColor: _white,
@@ -182,7 +223,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                child: const Text('Sign Up'),
+                                child: _loading
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: _white,
+                                        ),
+                                      )
+                                    : const Text('Sign Up'),
                               ),
                             ),
                             const SizedBox(height: 18),
