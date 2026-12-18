@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../pembeli/screens/dashboard_pembeli_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -19,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -27,13 +30,74 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Login belum terhubung ke backend.')),
+
+    setState(() => _loading = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final client = Supabase.instance.client;
+
+    void showMessage(String text) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text)));
+    }
+
+    try {
+      final res = await client.auth.signInWithPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
       );
+
+      final user = res.user;
+      if (user == null) {
+        showMessage('Login gagal, coba lagi.');
+        return;
+      }
+
+      // Cek role dan status akun di tabel profiles
+      final profile = await client
+          .from('profiles')
+          .select('account_status, is_buyer, is_admin')
+          .eq('id', user.id)
+          .maybeSingle();
+
+      if (profile == null) {
+        await client.auth.signOut();
+        showMessage('Profil akun tidak ditemukan.');
+        return;
+      }
+      if (profile['is_admin'] == true) {
+        // Admin punya login khusus (lihat dokumen alur, bagian B)
+        await client.auth.signOut();
+        showMessage('Akun admin harus masuk lewat halaman Login Admin.');
+        return;
+      }
+      if (profile['account_status'] != 'ACTIVE') {
+        await client.auth.signOut();
+        showMessage('Akun kamu tidak aktif.');
+        return;
+      }
+      if (profile['is_buyer'] != true) {
+        await client.auth.signOut();
+        showMessage('Akun ini bukan akun pembeli.');
+        return;
+      }
+
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const DashboardPembeliScreen()),
+        (route) => false,
+      );
+    } on AuthException catch (e) {
+      showMessage(e.message);
+    } on PostgrestException catch (e) {
+      showMessage('Gagal membaca profil: ${e.message}');
+    } catch (_) {
+      showMessage('Terjadi kesalahan, coba lagi.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -172,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             SizedBox(
                               height: isTablet ? 56 : 50,
                               child: ElevatedButton(
-                                onPressed: _submit,
+                                onPressed: _loading ? null : _submit,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: _blue,
                                   foregroundColor: _white,
@@ -185,7 +249,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                child: const Text('Sign In'),
+                                child: _loading
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: _white,
+                                        ),
+                                      )
+                                    : const Text('Sign In'),
                               ),
                             ),
                             const SizedBox(height: 18),
