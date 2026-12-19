@@ -1,10 +1,19 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'auth/auth_service.dart';
+import 'auth/supabase_auth_service.dart';
 import 'presentation/auth/login_screen.dart';
 import 'presentation/auth/onboarding_screen.dart';
 import 'presentation/auth/register_screen.dart';
 import 'presentation/pembeli/screens/dashboard_pembeli_screen.dart';
+import 'presentation/auth/app_start_screen.dart';
+import 'presentation/superadmin/screens/superadmin_login_screen.dart';
+
+const _backendApiUrl = String.fromEnvironment(
+  'BACKEND_API_URL',
+  defaultValue: 'http://127.0.0.1:8000',
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,11 +23,26 @@ Future<void> main() async {
     publishableKey: 'sb_publishable_9a99pPU5W0veu1J480UFJg_3lbIEG9u',
   );
 
-  runApp(const EconomyDigitalApp());
+  runApp(
+    EconomyDigitalApp(
+      authService: SupabaseAuthService(
+        client: Supabase.instance.client,
+        backendApiUrl: _backendApiUrl,
+      ),
+      backendApiUrl: _backendApiUrl,
+    ),
+  );
 }
 
 class EconomyDigitalApp extends StatelessWidget {
-  const EconomyDigitalApp({super.key});
+  const EconomyDigitalApp({
+    super.key,
+    this.authService,
+    this.backendApiUrl = _backendApiUrl,
+  });
+
+  final AuthService? authService;
+  final String backendApiUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -27,17 +51,32 @@ class EconomyDigitalApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF456BE8),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF456BE8)),
         scaffoldBackgroundColor: const Color(0xFFF0F3F8),
         fontFamily: 'Akatab',
       ),
-      home: const OnboardingScreen(),
+      home: authService == null
+          ? const OnboardingScreen()
+          : AppStartScreen(
+              authService: authService!,
+              backendApiUrl: backendApiUrl,
+            ),
       routes: {
         '/login': (_) => const LoginScreen(),
         '/register': (_) => const RegisterScreen(),
         '/dashboard-pembeli': (_) => const DashboardPembeliScreen(),
+        '/admin/login': (_) {
+          final loginScreen = SuperAdminLoginScreen(
+            authService: authService,
+            backendApiUrl: backendApiUrl,
+          );
+          if (authService == null) return loginScreen;
+          return AppStartScreen(
+            authService: authService!,
+            backendApiUrl: backendApiUrl,
+            unauthenticatedBuilder: (_) => loginScreen,
+          );
+        },
       },
     );
   }
